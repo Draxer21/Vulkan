@@ -1,0 +1,34 @@
+name: Sonda
+on:
+  push:
+    branches: [rendimiento]
+    paths: ['.github/workflows/sonda.yml']
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '25'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '9.2.1'}
+      - run: gradle compileJava -q
+      - name: Firmas
+        run: |
+          ls -la build/moddev/artifacts
+          J=$(ls -S build/moddev/artifacts/*.jar | grep -v -i source | head -1); echo "JAR $J"
+          unzip -l $J | grep -oE 'net/minecraft/.*(FramerateLimit|ChunkBatchSize|PlayerChunkSender|EntityRenderDispatcher|BlockEntityRenderDispatcher|ParticleEngine|GoalSelector|ParticleGroup|LevelRenderer|LevelExtractor|ChunkMap|ServerChunkCache)[^$]*class' | sort -u
+          sig(){ echo "=== $1"; javap -p -s -cp $J "$1" | grep -v -E '^\s*(private static final|static final)' ; }
+          for c in com.mojang.blaze3d.platform.FramerateLimitTracker net.minecraft.client.multiplayer.ChunkBatchSizeCalculator net.minecraft.client.renderer.entity.EntityRenderDispatcher net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher net.minecraft.client.particle.ParticleEngine net.minecraft.world.entity.ai.goal.GoalSelector net.minecraft.world.entity.Mob net.minecraft.world.entity.LivingEntity net.minecraft.client.Minecraft com.mojang.blaze3d.systems.RenderSystem net.minecraft.server.MinecraftServer net.minecraft.client.renderer.entity.EntityRenderer com.mojang.blaze3d.platform.Window; do sig $c || true; done
+          calls(){ echo "=== CALLS $1 :: $2"; javap -p -c -cp $J "$1" | awk -v m="$2" '/^  [a-z].*\(.*\)/{on=index($0,m)>0} on' | grep -E '^  [a-z]|invoke|if|ldc|bipush|sipush' ; }
+          calls net.minecraft.world.entity.Mob ' serverAiStep('
+          calls net.minecraft.world.entity.LivingEntity ' pushEntities('
+          calls net.minecraft.client.Minecraft ' renderFrame('
+          calls net.minecraft.client.Minecraft ' runTick('
+          calls net.minecraft.client.multiplayer.ChunkBatchSizeCalculator ' getDesiredChunksPerTick('
+          calls com.mojang.blaze3d.systems.RenderSystem ' limitDisplayFPS('
+          calls com.mojang.blaze3d.platform.FramerateLimitTracker ' getFramerateLimit('
+          calls net.minecraft.client.particle.ParticleEngine ' createParticle('
+          calls net.minecraft.client.particle.ParticleEngine ' add('
+          calls net.minecraft.client.renderer.entity.EntityRenderDispatcher ' shouldRender('
+          calls net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher ' tryExtractRenderState('
