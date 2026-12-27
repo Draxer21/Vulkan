@@ -18,17 +18,28 @@ jobs:
           ls -la build/moddev/artifacts
           J=$(ls -S build/moddev/artifacts/*.jar | grep -v -i source | head -1); echo "JAR $J"
           unzip -l $J | grep -oE 'net/minecraft/.*(FramerateLimit|ChunkBatchSize|PlayerChunkSender|EntityRenderDispatcher|BlockEntityRenderDispatcher|ParticleEngine|GoalSelector|ParticleGroup|LevelRenderer|LevelExtractor|ChunkMap|ServerChunkCache)[^$]*class' | sort -u
-          sig(){ echo "=== $1"; javap -p -s -cp $J "$1" | grep -v -E '^\s*(private static final|static final)' ; }
-          for c in com.mojang.blaze3d.platform.FramerateLimitTracker net.minecraft.client.multiplayer.ChunkBatchSizeCalculator net.minecraft.client.renderer.entity.EntityRenderDispatcher net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher net.minecraft.client.particle.ParticleEngine net.minecraft.world.entity.ai.goal.GoalSelector net.minecraft.world.entity.Mob net.minecraft.world.entity.LivingEntity net.minecraft.client.Minecraft com.mojang.blaze3d.systems.RenderSystem net.minecraft.server.MinecraftServer net.minecraft.client.renderer.entity.EntityRenderer com.mojang.blaze3d.platform.Window; do sig $c || true; done
-          calls(){ echo "=== CALLS $1 :: $2"; javap -p -c -cp $J "$1" | awk -v m="$2" '/^  [a-z].*\(.*\)/{on=index($0,m)>0} on' | grep -E '^  [a-z]|invoke|if|ldc|bipush|sipush' ; }
-          calls net.minecraft.world.entity.Mob ' serverAiStep('
-          calls net.minecraft.world.entity.LivingEntity ' pushEntities('
-          calls net.minecraft.client.Minecraft ' renderFrame('
-          calls net.minecraft.client.Minecraft ' runTick('
-          calls net.minecraft.client.multiplayer.ChunkBatchSizeCalculator ' getDesiredChunksPerTick('
-          calls com.mojang.blaze3d.systems.RenderSystem ' limitDisplayFPS('
-          calls com.mojang.blaze3d.platform.FramerateLimitTracker ' getFramerateLimit('
-          calls net.minecraft.client.particle.ParticleEngine ' createParticle('
+          set +e
+          sig(){ echo "=== $1"; javap -p -cp $J "$1"; }
+          calls(){ echo "=== CALLS $1 :: $2"; javap -p -c -cp $J "$1" | awk -v m="$2" '/^  [a-z].*\(.*\)/{on=index($0,m)>0} on' | grep -E '^  [a-z]|invoke|if|ldc|push|getfield|return|goto|const|mul|cmp' ; }
+          sig net.minecraft.client.FramerateLimiter
+          sig net.minecraft.client.renderer.blockentity.BlockEntityRenderer
+          calls net.minecraft.client.FramerateLimiter '('
+          calls com.mojang.blaze3d.platform.FramerateLimitTracker '('
+          calls net.minecraft.client.multiplayer.ChunkBatchSizeCalculator '('
           calls net.minecraft.client.particle.ParticleEngine ' add('
+          calls net.minecraft.client.particle.ParticleEngine ' createParticle('
           calls net.minecraft.client.renderer.entity.EntityRenderDispatcher ' shouldRender('
           calls net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher ' tryExtractRenderState('
+          calls net.minecraft.world.entity.ai.goal.GoalSelector ' tickRunningGoals('
+          for c in $(unzip -l $J | grep -oE 'net/minecraft/[A-Za-z0-9_/$]+\.class' | sed 's/.class$//'); do :; done
+          mkdir x; cd x; unzip -q ../$J 'net/minecraft/client/*' ; grep -rlE 'FramerateLimiter|getDesiredChunksPerTick|EntityRenderDispatcher.{0,3}shouldRender' . ; cd ..
+          sig net.minecraft.world.entity.Entity | grep -iE 'boolean is|hasControl|passenger|vehicle|tickCount|distanceToSqr|onGround|hasCustomName'
+          sig net.minecraft.world.entity.LivingEntity | grep -iE 'getLastHurt|getBrain|hurtTime'
+          sig net.minecraft.world.entity.Mob | grep -iE 'getNavigation|isAggressive'
+          sig net.minecraft.world.level.Level | grep -iE 'getNearestPlayer|players|getPushable'
+          sig net.minecraft.server.level.ServerLevel | grep -iE ' players|getServer|isRaided'
+          sig net.minecraft.client.Options | grep -iE 'frameratelimit|entityDistance|vsync|simulationD|renderDistance'
+          sig net.minecraft.client.gui.GuiGraphicsExtractor | grep -iE ' text\('
+          sig net.minecraft.client.Camera | grep -iE 'position|entity'
+          unzip -l $J | grep -oE 'net/neoforged/.*(EntityTickEvent|ServerTickEvent|FlipFrameEvent|EnderDragonPart|IBossMob|Tags.EntityTypes)[^ ]*class'
+          exit 0
