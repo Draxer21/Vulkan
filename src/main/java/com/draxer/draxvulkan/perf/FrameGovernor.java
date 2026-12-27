@@ -61,6 +61,21 @@ public final class FrameGovernor {
         return hz >= 30 ? hz : 60;
     }
 
+    /**
+     * Objetivo que de verdad se puede alcanzar ahora: si Minecraft limita (inactividad, opción de FPS) o el vsync
+     * frena, ir más lento es a propósito y no hay que recortar nada.
+     */
+    private static double reachableFps(Minecraft mc) {
+        int fps = targetFps();
+        int limit = mc.getFramerateLimitTracker().getFramerateLimit();
+        if (limit > 0) fps = Math.min(fps, limit);
+        if (mc.options.enableVsync().get()) {
+            int hz = mc.getWindow().getRefreshRate();
+            if (hz >= 30) fps = Math.min(fps, hz);
+        }
+        return Math.max(1, fps);
+    }
+
     /** Límite de FPS dentro del mundo. {@code vanilla} es el que daría Minecraft (260 o más = ilimitado). */
     public static int limit(int vanilla) {
         try {
@@ -95,7 +110,8 @@ public final class FrameGovernor {
         double wallMs = wallSum / 1e6 / frames;
         double cpuMs = cpuSum / 1e6 / frames;
         resetWindow(now);
-        targetMs = 1000.0 / targetFps();
+        targetMs = 1000.0 / reachableFps(mc);
+        if (RenderBudget.justJoined()) return; // al entrar todo carga a la vez: no es el ritmo normal
         decide(now, wallMs, cpuMs);
     }
 

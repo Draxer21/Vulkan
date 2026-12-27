@@ -24,6 +24,7 @@ public final class RenderBudget {
     private RenderBudget() {}
 
     public static void onJoin() { joinedAt = System.nanoTime(); }
+    public static boolean justJoined() { return System.nanoTime() - joinedAt < 10_000_000_000L; }
     public static void onClientTick() { farParticlesThisTick = 0; }
 
     public static boolean skipEntity(Entity e, double camX, double camY, double camZ) {
@@ -68,7 +69,7 @@ public final class RenderBudget {
     public static float chunksPerTick(float vanilla) {
         if (!FrameGovernor.enabled() || !VkConfig.SMOOTH_CHUNKS.get()) return vanilla;
         // Al entrar al mundo conviene cargar rápido, no fino.
-        if (System.nanoTime() - joinedAt < 10_000_000_000L) return vanilla;
+        if (justJoined()) return vanilla;
         double budgetMs = Math.max(1.0, Math.min(7.0, FrameGovernor.targetMs() * (FrameGovernor.level() >= 2 ? 0.35 : 0.5)));
         return (float) Math.min(vanilla, Math.max(1.0, vanilla * budgetMs / 7.0));
     }

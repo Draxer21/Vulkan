@@ -42,13 +42,16 @@ jobs:
           for p in sodium lithium c2me-neoforge scalablelux; do
             u=$(curl -sfG "https://api.modrinth.com/v2/project/$p/version" --data-urlencode 'loaders=["neoforge"]' --data-urlencode 'game_versions=["26.2"]' | jq -r '.[0].files | (map(select(.primary))[0] // .[0]).url // empty')
             echo "$p -> $u"; [ -n "$u" ] && curl -sfLO "$u"
-          done; ls -la
+          done
+          # Solo para la prueba: quitar el aviso de logoFile, que muestra una pantalla que espera un clic.
+          for j in *.jar; do unzip -qo "$j" META-INF/neoforge.mods.toml && sed -i '/logoFile/d' META-INF/neoforge.mods.toml && zip -q "$j" META-INF/neoforge.mods.toml; rm -rf META-INF; done
+          ls -la
       - name: Jugar
         run: |
-          printf '[client]\nshowLoadWarnings = false\n' > run/config/neoforge-client.toml
-          printf 'onboardAccessibility:false\nskipMultiplayerWarning:true\npauseOnLostFocus:false\nrenderDistance:6\nenableVsync:false\ntutorialStep:none\n' > run/options.txt
+          printf 'onboardAccessibility:false\nskipMultiplayerWarning:true\npauseOnLostFocus:false\nmaxFps:260\nrenderDistance:6\nenableVsync:false\ntutorialStep:none\n' > run/options.txt
           LIBGL_ALWAYS_SOFTWARE=1 timeout 600 xvfb-run -a -s '-screen 0 854x480x24' gradle runSelftest > cliente.log 2>&1 || true
           grep -E 'DraxSelfTest|DraxVulkan' cliente.log | cut -c1-260 || true
           echo '--- mixins'; grep -iE 'mixin.*(draxvulkan|fail|error|warn)|InjectionError|InvalidInjection|critical injection' cliente.log | cut -c1-300 | head -30 || true
           grep -q 'SELFTEST OK' cliente.log || { echo '--- final'; tail -80 cliente.log | cut -c1-300; ls run/crash-reports 2>/dev/null; cat run/crash-reports/* 2>/dev/null | head -60; exit 1; }
+          ! grep -q 'FALLO:' cliente.log
           ! grep -E 'draxvulkan\.perf\.mixins\.json.*(failed|error)|InvalidInjection|Critical injection' cliente.log

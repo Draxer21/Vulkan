@@ -20,6 +20,8 @@ public final class SelfTest {
         MinecraftServer server = mc.getSingleplayerServer();
         if (mc.level == null || mc.player == null || server == null) return;
         ticks++;
+        // Los últimos 300 ticks se dejan sin "entrada" para probar el límite por inactividad.
+        if (ticks < 1800) mc.getFramerateLimitTracker().onInputReceived();
         // Carga: 1500 vacas en tierra a más de 45 bloques. Se compara el servidor sin y con ahorro de mobs.
         if (ticks == 100) {
             VkConfig.THROTTLE_MOBS.set(false);
@@ -45,6 +47,11 @@ public final class SelfTest {
             VkConfig.FPS_TARGET.set(30);
         }
         if (ticks == 1700) measure("cielo con objetivo 30");
+        if (ticks == 1701) VkConfig.FPS_TARGET.set(0);
+        if (ticks == 3290) {
+            measure("inactivo 30 FPS, objetivo automático");
+            if (mc.getFps() <= 32 && FrameGovernor.level() > 0) LOG.error("FALLO: recorta calidad estando limitado por inactividad");
+        }
         if (ticks > 200 && ticks < 700 && ticks % 40 == 0) {
             run(server, "execute at @p run particle minecraft:cloud ~ ~ ~20 4 4 4 0 600 force");
         }
@@ -55,7 +62,7 @@ public final class SelfTest {
                     RenderBudget.skippedBlockEntities, RenderBudget.skippedParticles, MobThrottle.skippedThinks,
                     MobThrottle.skippedPushes, ThreadBalancer.lowered());
         }
-        if (ticks == 1710) {
+        if (ticks == 3300) {
             LOG.info("SELFTEST OK");
             mc.stop();
         }
