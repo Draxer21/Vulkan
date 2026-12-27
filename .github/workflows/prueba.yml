@@ -30,7 +30,9 @@ jobs:
           mkdir -p run/saves run/config
           echo 'eula=true' > run/eula.txt
           printf 'online-mode=false\nlevel-seed=144\nview-distance=6\n' > run/server.properties
-          (sleep 15; for i in $(seq 90); do grep -q 'Done (' run/logs/latest.log 2>/dev/null && break; sleep 4; done; echo stop) | timeout 600 gradle runCiServer > servidor.log 2>&1 || true
+          timeout 500 gradle runCiServer > servidor.log 2>&1 &
+          for i in $(seq 100); do grep -q 'Done (' run/logs/latest.log 2>/dev/null && break; sleep 4; done
+          sleep 5; pkill -TERM -f nogui || true; wait || true
           tail -5 servidor.log
           cp -r run/world run/saves/ci; rm -f run/saves/ci/session.lock run/logs/*
       - name: Bajar Sodium, Lithium, C2ME y ScalableLux
@@ -43,8 +45,9 @@ jobs:
           done; ls -la
       - name: Jugar
         run: |
+          printf '[client]\nshowLoadWarnings = false\n' > run/config/neoforge-client.toml
           printf 'onboardAccessibility:false\nskipMultiplayerWarning:true\npauseOnLostFocus:false\nrenderDistance:6\nenableVsync:false\ntutorialStep:none\n' > run/options.txt
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 1200 xvfb-run -a -s '-screen 0 854x480x24' gradle runSelftest > cliente.log 2>&1 || true
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 600 xvfb-run -a -s '-screen 0 854x480x24' gradle runSelftest > cliente.log 2>&1 || true
           grep -E 'DraxSelfTest|DraxVulkan' cliente.log | cut -c1-260 || true
           echo '--- mixins'; grep -iE 'mixin.*(draxvulkan|fail|error|warn)|InjectionError|InvalidInjection|critical injection' cliente.log | cut -c1-300 | head -30 || true
           grep -q 'SELFTEST OK' cliente.log || { echo '--- final'; tail -80 cliente.log | cut -c1-300; ls run/crash-reports 2>/dev/null; cat run/crash-reports/* 2>/dev/null | head -60; exit 1; }
