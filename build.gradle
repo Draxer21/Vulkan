@@ -22,6 +22,16 @@ neoForge {
             client()
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
+        // Prueba automática en GitHub Actions: entra a un mundo, genera carga y se cierra.
+        selftest {
+            client()
+            systemProperty 'draxvulkan.selftest', 'true'
+            programArguments.addAll '--quickPlaySingleplayer', 'ci'
+        }
+        ciServer {
+            server()
+            programArgument '--nogui'
+        }
         configureEach {
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.DEBUG

@@ -19,6 +19,15 @@ public final class VkConfig {
     public static final ModConfigSpec.BooleanValue PRECOMPILE_PIPELINES;
     public static final ModConfigSpec.IntValue PRECOMPILE_PER_TICK;
 
+    // --- Ritmo estable ---
+    public static final ModConfigSpec.BooleanValue GOVERNOR;
+    public static final ModConfigSpec.IntValue FPS_TARGET;
+    public static final ModConfigSpec.BooleanValue LIMIT_FPS;
+    public static final ModConfigSpec.BooleanValue SMOOTH_CHUNKS;
+    public static final ModConfigSpec.IntValue MAX_FAR_PARTICLES;
+    public static final ModConfigSpec.BooleanValue THROTTLE_MOBS;
+    public static final ModConfigSpec.BooleanValue BALANCE_THREADS;
+
     // --- Reinicio rápido ---
     public static final ModConfigSpec.BooleanValue QUICK_RESTART_BUTTON;
     public static final ModConfigSpec.BooleanValue QUICK_RESTART_REJOIN;
@@ -45,6 +54,16 @@ public final class VkConfig {
                 .defineEnum("presentMode", PresentModeControl.Mode.SMART);
         PRECOMPILE_PIPELINES = B.comment("(Vulkan y OpenGL) Precompilar los pipelines de render en segundo plano para evitar tirones la primera vez que algo aparece").define("precompilePipelines", true);
         PRECOMPILE_PER_TICK = B.comment("Pipelines a precompilar por tick (máximo ~4 ms por tick)").defineInRange("precompilePerTick", 3, 1, 32);
+        B.pop();
+
+        B.push("ritmo");
+        GOVERNOR = B.comment("Gobernador: recorta entidades, bloques-entidad y partículas lejanas solo cuando no se llega al objetivo de FPS").define("governor", true);
+        FPS_TARGET = B.comment("FPS objetivo. 0 = automático (los Hz del monitor)").defineInRange("fpsTarget", 0, 0, 1000);
+        LIMIT_FPS = B.comment("Limitar los FPS al objetivo para no cargar la GPU y la CPU de más").define("limitFps", true);
+        SMOOTH_CHUNKS = B.comment("Recibir los chunks nuevos en dosis que quepan en el frame, para evitar tirones al explorar").define("smoothChunks", true);
+        MAX_FAR_PARTICLES = B.comment("Máximo de partículas nuevas por tick a más de 8 bloques").defineInRange("maxFarParticles", 500, 0, 16384);
+        THROTTLE_MOBS = B.comment("Si el servidor integrado pasa de 25 ms por tick, los mobs lejanos y tranquilos piensan menos seguido").define("throttleMobs", true);
+        BALANCE_THREADS = B.comment("Dar prioridad al hilo de render sobre la generación de mundo").define("balanceThreads", true);
         B.pop();
 
         B.push("quickRestart");

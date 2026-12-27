@@ -9,8 +9,12 @@ import com.draxer.draxvulkan.core.CrashGuard;
 import com.draxer.draxvulkan.core.FrameStats;
 import com.draxer.draxvulkan.gpu.GpuProbe;
 import com.draxer.draxvulkan.hud.VulkanHud;
+import com.draxer.draxvulkan.perf.MobThrottle;
 import com.draxer.draxvulkan.perf.PipelineWarmup;
 import com.draxer.draxvulkan.perf.PresentModeControl;
+import com.draxer.draxvulkan.perf.RenderBudget;
+import com.draxer.draxvulkan.perf.SelfTest;
+import com.draxer.draxvulkan.perf.ThreadBalancer;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.network.chat.Component;
@@ -35,6 +39,8 @@ import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,7 +48,7 @@ import org.slf4j.LoggerFactory;
 @Mod(value = DraxVulkan.MODID, dist = Dist.CLIENT)
 public final class DraxVulkan {
     public static final String MODID = "draxvulkan";
-    public static final String VERSION = "0.3.0";
+    public static final String VERSION = "0.4.0";
     public static final Logger LOG = LoggerFactory.getLogger("DraxVulkan");
 
     public static final KeyMapping TOGGLE_HUD = new KeyMapping(
@@ -70,6 +76,8 @@ public final class DraxVulkan {
         NeoForge.EVENT_BUS.addListener(this::onFrame);
         NeoForge.EVENT_BUS.addListener(this::onCommands);
         NeoForge.EVENT_BUS.addListener(this::onLogin);
+        NeoForge.EVENT_BUS.addListener(this::onServerTick);
+        NeoForge.EVENT_BUS.addListener(this::onServerStopped);
         NeoForge.EVENT_BUS.addListener(this::onShutdown);
         NeoForge.EVENT_BUS.addListener(this::onScreenInit);
     }
@@ -112,6 +120,9 @@ public final class DraxVulkan {
         }
         GpuProbe.setPolling(VulkanHud.isVisible());
         PipelineWarmup.tick();
+        RenderBudget.onClientTick();
+        ThreadBalancer.tick();
+        SelfTest.tick();
     }
 
     private void onFrame(RenderFrameEvent.Pre event) {
@@ -122,7 +133,16 @@ public final class DraxVulkan {
         VulkanCommand.register(event.getDispatcher());
     }
 
+    private void onServerTick(ServerTickEvent.Post event) {
+        MobThrottle.onServerTick(event.getServer());
+    }
+
+    private void onServerStopped(ServerStoppedEvent event) {
+        MobThrottle.reset();
+    }
+
     private void onLogin(ClientPlayerNetworkEvent.LoggingIn event) {
+        RenderBudget.onJoin();
         if (welcomeShown) return;
         welcomeShown = true;
         CrashGuard.consumePendingNotice().ifPresent(msg -> ClientUi.chat(Component.literal("§6[Drax Vulkan] §f" + msg)));

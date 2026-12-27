@@ -1,4 +1,4 @@
-# Drax Vulkan 0.3.0 (Minecraft 26.2 · NeoForge)
+# Drax Vulkan 0.4.0 (Minecraft 26.2 · NeoForge)
 
 Mod solo de cliente que mejora el uso del backend **Vulkan** que trae Minecraft desde 26.2.
 
@@ -16,10 +16,20 @@ Mod solo de cliente que mejora el uso del backend **Vulkan** que trae Minecraft 
 | GPU | **Selección real de GPU** (mixin en `VulkanBackend.isDeviceSuitable`): `/draxvulkan gpu <n>` o `gpu auto`, se aplica al reiniciar |
 | Cambio de API | **Reinicio rápido**: botón en Video o `/draxvulkan switch [vulkan|opengl]`. Guarda, cierra y vuelve a abrir el juego con los mismos argumentos, entrando directo al mismo mundo o servidor (Quick Play) |
 | OpenGL | **Vsync adaptativo** (swap interval -1, si el driver soporta `*_EXT_swap_control_tear`) con presentMode SMART. La precompilación de pipelines también funciona en OpenGL |
+| Ritmo estable | **Gobernador**: persigue un objetivo de FPS (`/draxvulkan fps <auto\|n>`, por defecto los Hz del monitor). Si no llega, recorta por niveles entidades, bloques-entidad y partículas lejanas; si recortar no ayuda, lo deshace |
+| Exploración | **Dosificación de chunks**: recibe los chunks nuevos en tandas que caben en el frame |
+| Mobs | Si el servidor integrado pasa de 25 ms por tick, los mobs lejanos y sin objetivo piensan menos seguido (nunca jefes, montados, con correa o con nombre) |
+| CPU | **Prioridad de hilos**: render primero, generación de mundo (Minecraft y C2ME) con lo que sobre |
 | Comparar | `/draxvulkan bench [segundos]`: FPS promedio, 1 % y 0,1 % bajos y pico; guarda el resultado por API y compara Vulkan contra OpenGL |
 | Otros | `/draxvulkan backend <vulkan|opengl|default>` · `/draxvulkan dump` (ahora también vuelca el backend OpenGL) |
 
 Configuración: Mods → Drax Vulkan → Config (o `config/draxvulkan-client.toml`).
+
+## Ritmo estable: con qué usarlo
+
+Está hecho para ir **encima** de Sodium, Lithium, C2ME y ScalableLux, no para reemplazarlos. `/draxvulkan ritmo` dice cuáles faltan. Todo se puede apagar en la sección `ritmo` de la configuración.
+
+Granjas de mobs: con el servidor muy cargado (más de 35 ms por tick) los mobs lejanos se empujan menos seguido, lo que puede frenar granjas que dependan de eso. Se desactiva con `throttleMobs = false`.
 
 ## Compilar
 

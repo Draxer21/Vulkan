@@ -8,6 +8,8 @@ import com.draxer.draxvulkan.core.ClientUi;
 import com.draxer.draxvulkan.core.FrameStats;
 import com.draxer.draxvulkan.gpu.GpuProbe;
 import com.draxer.draxvulkan.perf.Bench;
+import com.draxer.draxvulkan.perf.FrameGovernor;
+import com.draxer.draxvulkan.perf.MobThrottle;
 import com.draxer.draxvulkan.perf.PipelineWarmup;
 import com.draxer.draxvulkan.perf.PresentModeControl;
 import net.minecraft.client.DeltaTracker;
@@ -87,6 +89,19 @@ public final class VulkanHud implements GuiLayer {
                         + (PipelineWarmup.running() ? " precompilando..." : " listos"),
                         PipelineWarmup.running() ? WARN : GOOD));
             }
+        }
+
+        if (FrameGovernor.enabled()) {
+            int lv = FrameGovernor.level();
+            lines.add(new Line("Ritmo", "objetivo " + FrameGovernor.targetFps() + " FPS · "
+                    + (FrameGovernor.pausedAsUseless() ? "en pausa (el límite no son las entidades)"
+                    : lv == 0 ? "calidad completa" : "recorte " + lv + "/" + FrameGovernor.MAX_LEVEL),
+                    lv == 0 ? GOOD : WARN));
+        }
+        if (MobThrottle.mspt() > 0) {
+            lines.add(new Line("Servidor", String.format("%.1f ms/tick · mobs %s", MobThrottle.mspt(),
+                    MobThrottle.level() == 0 ? "normales" : "ahorro " + MobThrottle.level() + "/3"),
+                    MobThrottle.mspt() > 45 ? BAD : MobThrottle.level() > 0 ? WARN : VALUE));
         }
 
         if (CompatScanner.isDone() && vk && CompatScanner.suspectCount() > 0) {

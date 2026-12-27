@@ -13,6 +13,8 @@ import com.draxer.draxvulkan.gpu.GpuPreference;
 import com.draxer.draxvulkan.gpu.GpuProbe;
 import com.draxer.draxvulkan.core.QuickRestart;
 import com.draxer.draxvulkan.perf.Bench;
+import com.draxer.draxvulkan.perf.FrameGovernor;
+import com.draxer.draxvulkan.perf.MobThrottle;
 import com.draxer.draxvulkan.perf.PipelineWarmup;
 import com.draxer.draxvulkan.perf.PresentModeControl;
 import com.draxer.draxvulkan.gpu.GpuSelector;
@@ -49,6 +51,13 @@ public final class VulkanCommand {
                                 .then(Commands.literal("env").executes(c -> gpu(c, false)))
                                 .then(Commands.literal("windows").executes(c -> gpu(c, true)))))
                 .then(presentNode())
+                .then(Commands.literal("ritmo").executes(VulkanCommand::ritmo)
+                        .then(Commands.literal("on").executes(c -> governor(c, true)))
+                        .then(Commands.literal("off").executes(c -> governor(c, false))))
+                .then(Commands.literal("fps")
+                        .then(Commands.literal("auto").executes(c -> fps(c, 0)))
+                        .then(Commands.argument("objetivo", IntegerArgumentType.integer(30, 1000))
+                                .executes(c -> fps(c, IntegerArgumentType.getInteger(c, "objetivo")))))
                 .then(Commands.literal("backend")
                         .then(Commands.literal("vulkan").executes(c -> backend(c, "vulkan")))
                         .then(Commands.literal("opengl").executes(c -> backend(c, "opengl")))
@@ -75,6 +84,7 @@ public final class VulkanCommand {
         say(c, "§e/draxvulkan hud§7 — mostrar/ocultar el HUD (o F8)");
         say(c, "§e/draxvulkan gpus§7 — listar GPU · §e/draxvulkan gpu <n|auto>§7 — elegir GPU (al reiniciar)");
         say(c, "§e/draxvulkan present <smart|mailbox|immediate|fifo|fifo_relaxed|vanilla>§7 — modo de presentación");
+        say(c, "§e/draxvulkan fps <auto|número>§7 — FPS objetivo · §e/draxvulkan ritmo [on|off]§7 — estado del ritmo estable");
         say(c, "§e/draxvulkan switch [vulkan|opengl]§7 — cambiar de API con reinicio rápido (vuelve al mismo mundo)");
         say(c, "§e/draxvulkan bench [segundos]§7 — medir rendimiento y comparar Vulkan vs OpenGL");
         say(c, "§e/draxvulkan backend <vulkan|opengl|default>§7 — cambiar API gráfica (sin reiniciar)");
@@ -179,6 +189,30 @@ public final class VulkanCommand {
         } catch (Exception e) {
             return say(c, "§cError: " + e.getMessage());
         }
+    }
+
+    private static int ritmo(CommandContext<CommandSourceStack> c) {
+        say(c, "§7Gobernador: §f" + (FrameGovernor.enabled() ? "activado" : "desactivado") + " §7· objetivo §f"
+                + FrameGovernor.targetFps() + " FPS §7· recorte §f" + FrameGovernor.level() + "/" + FrameGovernor.MAX_LEVEL);
+        say(c, String.format("§7Servidor: §f%.1f ms/tick §7· ahorro de mobs §f%d/3", MobThrottle.mspt(), MobThrottle.level()));
+        for (String id : List.of("sodium", "lithium", "c2me", "scalablelux")) {
+            boolean on = net.neoforged.fml.ModList.get().isLoaded(id);
+            say(c, (on ? "§a✔ " : "§c✘ ") + "§f" + id + (on ? "" : " §7no está instalado; este módulo rinde mucho más con él"));
+        }
+        return 1;
+    }
+
+    private static int governor(CommandContext<CommandSourceStack> c, boolean on) {
+        VkConfig.GOVERNOR.set(on);
+        VkConfig.THROTTLE_MOBS.set(on);
+        VkConfig.SPEC.save();
+        return say(c, "§aRitmo estable " + (on ? "activado" : "desactivado") + "§a.");
+    }
+
+    private static int fps(CommandContext<CommandSourceStack> c, int target) {
+        VkConfig.FPS_TARGET.set(target);
+        VkConfig.SPEC.save();
+        return say(c, "§aObjetivo: §f" + FrameGovernor.targetFps() + " FPS" + (target == 0 ? " §7(los Hz de tu monitor)" : ""));
     }
 
     private static int doSwitch(CommandContext<CommandSourceStack> c, String api) {
