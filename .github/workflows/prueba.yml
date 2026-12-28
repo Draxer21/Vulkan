@@ -32,7 +32,7 @@ jobs:
           printf 'online-mode=false\nlevel-seed=144\nview-distance=6\n' > run/server.properties
           timeout 500 gradle runCiServer > servidor.log 2>&1 &
           for i in $(seq 100); do grep -q 'Done (' run/logs/latest.log 2>/dev/null && break; sleep 4; done
-          sleep 5; pkill -TERM -f nogui || true; wait || true
+          sleep 5; pkill -TERM -f ciServerRun || true; wait || true
           tail -5 servidor.log
           cp -r run/world run/saves/ci; rm -f run/saves/ci/session.lock run/logs/*
       - name: Bajar Sodium, Lithium, C2ME y ScalableLux
@@ -44,7 +44,21 @@ jobs:
             echo "$p -> $u"; [ -n "$u" ] && curl -sfLO "$u"
           done
           # Solo para la prueba: quitar el aviso de logoFile, que muestra una pantalla que espera un clic.
-          for j in *.jar; do unzip -qo "$j" META-INF/neoforge.mods.toml && sed -i '/logoFile/d' META-INF/neoforge.mods.toml && zip -q "$j" META-INF/neoforge.mods.toml; rm -rf META-INF; done
+          cat > ../limpiar.py <<'PY'
+          import io, sys, zipfile
+          def clean(data):
+              out = io.BytesIO()
+              with zipfile.ZipFile(io.BytesIO(data)) as a, zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as b:
+                  for n in a.infolist():
+                      d = a.read(n)
+                      if n.filename.endswith('.jar'): d = clean(d)
+                      elif n.filename.endswith('mods.toml'): d = b'\n'.join(l for l in d.split(b'\n') if b'logoFile' not in l)
+                      b.writestr(n.filename, d)
+              return out.getvalue()
+          for f in sys.argv[1:]:
+              data = clean(open(f, 'rb').read()); open(f, 'wb').write(data)
+          PY
+          python3 ../limpiar.py *.jar
           ls -la
       - name: Jugar
         run: |
